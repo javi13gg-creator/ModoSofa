@@ -92,218 +92,305 @@ const active = () => players.filter((p) => p.online && !p.out),
   groups = () => [...new Set(active().map((p) => p.group))],
   weight = (l) => ("BFHJUVZ".includes(l) ? 3 : "DGLNR".includes(l) ? 2 : 1),
   points = (a) => a.reduce((n, l) => n + weight(l), 0);
-function createRoom() {
+const api = "https://uljwhumngqrkdwqixuqq.supabase.co",
+  publicKey = "sb_publishable_2JmZ2drUB2TbuY09ZDkZrQ_r4tLLUve";
+function token() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  )
+    .join("")
+    .replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5");
+}
+function transport(secret, code, side) {
+  let socket,
+    ready = false,
+    busy = false,
+    again = false,
+    closed = false,
+    timer,
+    failures = 0,
+    lastSync = 0;
+  const call = async (op, body = {}, keepalive = false) => {
+    const ctl = new AbortController(),
+      timeout = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const res = await fetch(api + "/rest/v1/rpc/modosofa_sync", {
+        method: "POST",
+        headers: { apikey: publicKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ op, room_id: code, secret, body }),
+        signal: ctl.signal,
+        keepalive,
+        cache: "no-store",
+      });
+      if (!res.ok) throw Error("Supabase " + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+  async function wake() {
+    if (closed) return;
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+    clearTimeout(timer);
+    try {
+      await service.poll();
+      failures = 0;
+    } catch (e) {
+      if (++failures === 2) say("Reconectando con la sala…");
+    } finally {
+      busy = false;
+      lastSync = now();
+      if (!closed)
+        timer = setTimeout(
+          wake,
+          again
+            ? 15
+            : failures
+              ? 1600
+              : ready
+                ? side === "host"
+                  ? 2300
+                  : 3700
+                : side === "host"
+                  ? 510
+                  : 820,
+        );
+      again = false;
+    }
+  }
+  function resume() {
+    if (!document.hidden) wake();
+  }
+  const service = {
+    call,
+    wake,
+    start(signal) {
+      document.addEventListener("visibilitychange", resume);
+      try {
+        socket = new RealtimeClient(
+          api.replace("https:", "wss:") + "/realtime/v1",
+          { params: { apikey: publicKey } },
+        );
+        socket
+          .channel("ms-" + signal + "-" + side)
+          .on("broadcast", { event: "sync" }, () => {
+            if (now() - lastSync > 45) wake();
+            else setTimeout(wake, 50);
+          })
+          .subscribe((status) => {
+            ready = status === "SUBSCRIBED";
+            if (ready) wake();
+          });
+      } catch {
+        ready = false;
+      }
+      wake();
+    },
+    stop() {
+      closed = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+      socket?.disconnect();
+    },
+  };
+  return service;
+}
+let pending = {},
+  writing = false,
+  delayed;
+function stage(key, msg) {
+  pending[key] = msg;
+  clearTimeout(delayed);
+  delayed = setTimeout(flush, 5);
+}
+async function flush() {
+  if (writing || !Object.keys(pending).length) return;
+  let batch = pending;
+  pending = {};
+  writing = true;
+  try {
+    const reply = await peer.call("publish", batch);
+    if (reply.error) throw Error(reply.error);
+  } catch {
+    pending = { ...batch, ...pending };
+    say("Reintentando envío a los mandos…");
+    await new Promise((r) => setTimeout(r, 1100));
+  } finally {
+    writing = false;
+    if (Object.keys(pending).length) flush();
+  }
+}
+function receive(token, msg) {
+  if (!msg || typeof msg !== "object") return;
+  let p = players.find((p) => p.key === token);
+  if (msg.type !== "join") {
+    if (p?.online) action(p, msg);
+    return;
+  }
+  let name = String(msg.name || "")
+    .trim()
+    .slice(0, 16);
+  if (!p) {
+    if (state.phase !== "lobby")
+      return stage(token, {
+        error: "La partida ya ha empezado. Espera a que vuelvan a la sala.",
+      });
+    if (players.length >= 20)
+      return stage(token, {
+        error: "Se ha alcanzado el límite de 20 jugadores.",
+      });
+    if (!name || players.some((x) => normalized(x.name) === normalized(name)))
+      return stage(token, { error: "Ese nombre ya está en uso. Elige otro." });
+    p = {
+      id: ++rev,
+      key: token,
+      name,
+      face: (Number.isInteger(msg.icon) && faces[msg.icon]) || faces[0],
+      photo: validPhoto(msg.photo) || roster.get(normalized(name))?.photo || "",
+      score: 0,
+    };
+    players.push(p);
+  } else if (validPhoto(msg.photo)) p.photo = msg.photo;
+  p.online = true;
+  channels.set(p.id, { open: true, send: (m) => stage(token, m) });
+  sync();
+}
+async function createRoom() {
   unlock();
   host = true;
   document.addEventListener("pointerdown", unlock, { once: true });
+  root.innerHTML = "<h2>Abriendo sala…</h2>";
   room = Array.from({ length: 6 }, () =>
     pick("ABCDEFGHJKLMNPQRSTUVWXYZ23456789"),
   ).join("");
-  root.innerHTML = "<h2>Abriendo sala…</h2>";
-  peer = new Peer("modosofa-" + room);
-  peer.on("open", async () => {
-    qr = await QRCode.toDataURL(new URL("./?s=" + room, location.href).href, {
-      width: 410,
-      margin: 3,
-    });
-    sync();
-  });
-  peer.on("connection", (c) => {
-    let p;
-    c.on("data", (m) => {
-      if (!m || typeof m !== "object") return;
-      if (p) {
-        if (channels.get(p.id) === c) action(p, m);
-        return;
-      }
-      if (
-        m.type !== "join" ||
-        typeof m.key !== "string" ||
-        !/^[a-f0-9]{32}$/.test(m.key)
-      )
-        return;
-      let old = players.find((x) => x.key === m.key),
-        name = String(m.name || "")
-          .trim()
-          .slice(0, 16);
-      if (
-        !old &&
-        (state.phase !== "lobby" ||
-          players.length >= 20 ||
-          !name ||
-          players.some((x) => x.name.toLowerCase() === name.toLowerCase()))
-      )
-        return c.send({
-          error:
-            "Sala en juego, llena o nombre repetido. Prueba otro nombre o código.",
-        });
-      p = old || {
-        id: ++rev,
-        key: m.key,
-        name,
-        face: (Number.isInteger(m.icon) && faces[m.icon]) || faces[0],
-        photo: validPhoto(m.photo) || roster.get(normalized(name))?.photo || "",
-        score: 0,
-      };
-      if (!old) players.push(p);
-      else if (validPhoto(m.photo)) p.photo = m.photo;
-      channels.set(p.id, c);
-      p.online = true;
-      sync();
-    });
-    c.on("close", () => {
-      if (p && channels.get(p.id) === c) {
-        p.online = false;
-        channels.delete(p.id);
-        if (state.phase === "lobby") players.splice(players.indexOf(p), 1);
-        sync();
-      }
-    });
-  });
-  peer.on("error", (e) => {
-    if (!qr)
+  peer = transport(token(), room, "host");
+  let ack = 0;
+  peer.poll = async () => {
+    const batch = await peer.call("host", { ack });
+    if (batch.error) {
+      peer.stop();
       root.innerHTML =
-        "<h2>No se pudo abrir la sala</h2>" +
-        button("Reintentar", "location.reload()");
-    say("Comprueba Internet y el acceso a PeerJS.");
-  });
-  peer.on("disconnected", () =>
-    setTimeout(() => {
-      if (!peer.destroyed) peer.reconnect();
-    }, 1500),
-  );
+        "<h2>Sala caducada</h2>" +
+        button("Abrir otra sala", "location.reload()");
+      return;
+    }
+    let changes = false;
+    for (const p of [...players]) {
+      if (p === castPlayer || batch.online.includes(p.key) || !p.online)
+        continue;
+      p.online = false;
+      channels.delete(p.id);
+      changes = true;
+      if (state.phase === "lobby") players.splice(players.indexOf(p), 1);
+    }
+    for (const evt of batch.events) {
+      if (evt.id <= ack) continue;
+      ack = evt.id;
+      receive(evt.token, evt.msg);
+    }
+    if (changes) sync();
+  };
+  try {
+    const result = await peer.call("create");
+    qr = await QRCode.toDataURL(
+      new URL("./?s=" + room + "&v=3", location.href).href,
+      { width: 410, margin: 3 },
+    );
+    sync();
+    peer.start(result.signal);
+    window.addEventListener("pagehide", (e) => {
+      if (!e.persisted) peer.call("close", {}, true).catch(() => {});
+    });
+  } catch (e) {
+    root.innerHTML =
+      "<h2>No se pudo abrir la sala</h2><p>" +
+      esc(e.message) +
+      "</p>" +
+      button("Reintentar", "location.reload()");
+  }
 }
-function join(e) {
+async function join(e) {
   e.preventDefault();
   if (photoBusy) return say("Espera a que se procese la foto.");
   unlock();
   room = $("#code").value.toUpperCase();
   let name = $("#name").value.trim();
   if (!name) return say("Escribe tu nombre");
-  let key = (sessionStorage[room] ??= Array.from(
-    crypto.getRandomValues(new Uint8Array(16)),
-    (b) => b.toString(16).padStart(2, "0"),
-  ).join(""));
-  function connect(attempt) {
-    const instance = new Peer();
-    peer = instance;
-    let channel,
-      timeout,
-      joined = false,
-      stage = "servicio",
-      negotiating = false;
-    root.innerHTML = `<section class="box"><span class="tag">Sala ${room}</span><h2>${attempt ? "Reintentando…" : "Conectando…"}</h2><p id="progress">Contactando con el servicio de salas…</p><button id="cancelJoin">Cancelar</button></section>`;
-    function stop(message, retry = true) {
-      if (peer !== instance) return;
-      clearTimeout(timeout);
-      peer = null;
-      link = null;
-      instance.destroy();
-      $("#profiles").close();
-      if (retry && (!attempt || joined)) return connect(1);
-      joinForm(room);
-      $("#name").value = name;
-      if (message) {
-        const note = document.createElement("p");
-        note.setAttribute("role", "alert");
-        note.textContent = message;
-        root.querySelector("h2").after(note);
-      }
-    }
-    function failure() {
-      if (joined) return stop("Se perdió la conexión con la sala.");
-      if (!navigator.onLine)
-        return stop("El móvil está sin conexión. Comprueba la wifi.", false);
-      if (stage === "servicio")
-        return stop(
-          "No se pudo contactar con PeerJS. Revisa Internet y abre esta página en Chrome.",
-        );
-      if (stage === "registro")
-        return stop(
-          "El mando conectó, pero la sala no confirmó tu entrada. Comprueba que la tablet sigue activa.",
-        );
+  let key = token();
+  try {
+    key = sessionStorage["ms3-" + room] ??= key;
+  } catch {}
+  let client = transport(key, room, "pads"),
+    version = -1,
+    entered = false;
+  peer = client;
+  root.innerHTML =
+    '<section class="box"><h2>Entrando en ' +
+    room +
+    '…</h2><p>Esperando a la pantalla de la sala</p><button id="cancelJoin">Cancelar</button></section>';
+  const timeout = setTimeout(
+    () =>
       stop(
-        negotiating
-          ? "La tablet respondió, pero no se pudo abrir la conexión WebRTC. Prueba con la misma wifi y revisa el permiso de red local."
-          : "No llegó respuesta de la sala. Comprueba el código y que la tablet tenga abierta la partida.",
-      );
+        "La pantalla no ha confirmado tu entrada. Comprueba que la tablet ha abierto una sala nueva.",
+      ),
+    20000,
+  );
+  function stop(error) {
+    if (peer !== client) return;
+    clearTimeout(timeout);
+    client.stop();
+    peer = null;
+    link = null;
+    $("#profiles").close();
+    joinForm(room);
+    $("#name").value = name;
+    if (error) {
+      const p = document.createElement("p");
+      p.textContent = error;
+      root.querySelector("h2").after(p);
     }
-    $("#cancelJoin").onclick = () => stop("", false);
-    function wait(ms) {
-      clearTimeout(timeout);
-      timeout = setTimeout(failure, ms);
-    }
-    wait(10000);
-    instance.on("error", (err) => {
-      if (peer !== instance) return;
-      if (joined && channel?.open) return;
-      if (err.type === "peer-unavailable")
-        return stop(
-          "La sala " +
-            room +
-            " no está disponible. Comprueba el código actual en la tele.",
-        );
-      if (err.type === "browser-incompatible")
-        return stop(
-          "Este navegador no admite WebRTC. Abre el mando en Chrome.",
-          false,
-        );
-      failure();
-    });
-    instance.on("open", () => {
-      if (peer !== instance || channel) return;
-      stage = "enlace";
-      $("#progress").textContent = "Buscando la pantalla de la sala…";
-      // Keep direct candidates and add TCP variants of PeerJS's own TURN URLs on retry.
-      const config = instance.options?.config;
-      if (attempt && config?.iceServers) {
-        instance.options.config = {
-          ...config,
-          iceServers: config.iceServers.map((server) => {
-            const urls = [].concat(server.urls);
-            const tcp = urls
-              .filter((u) => /^turn:[^?]+$/.test(u))
-              .map((u) => u + "?transport=tcp");
-            return tcp.length ? { ...server, urls: [...urls, ...tcp] } : server;
-          }),
-        };
-      }
-      wait(attempt ? 22000 : 12000);
-      try {
-        channel = instance.connect("modosofa-" + room, { reliable: true });
-      } catch {
-        return failure();
-      }
-      if (!channel) return failure();
-      link = channel;
-      channel.on("iceStateChanged", (value) => {
-        if (peer !== instance || stage !== "enlace") return;
-        if (["checking", "connected", "completed"].includes(value)) {
-          negotiating = true;
-          $("#progress").textContent =
-            "Pantalla localizada. Conectando el mando…";
-        }
-      });
-      channel.on("open", () => {
-        if (peer !== instance) return;
-        stage = "registro";
-        $("#progress").textContent = "Confirmando tu entrada…";
-        wait(10000);
-        channel.send({ type: "join", key, name, icon, photo: selectedPhoto });
-      });
-      channel.on("close", failure);
-      channel.on("error", failure);
-      channel.on("data", (s) => {
-        if (peer !== instance) return;
-        clearTimeout(timeout);
-        if (s.error) return stop(s.error, false);
-        joined = true;
-        stage = "listo";
-        render(s);
-      });
-    });
   }
-  connect(0);
+  $("#cancelJoin").onclick = () => stop();
+  client.poll = async () => {
+    const reply = await client.call("read", { version });
+    if (peer !== client) return;
+    if (reply.error) return stop(reply.error);
+    if (!reply.state) return;
+    if (reply.state.error) return stop(reply.state.error);
+    clearTimeout(timeout);
+    entered = true;
+    version = reply.version;
+    render(reply.state);
+  };
+  link = {
+    open: true,
+    async send(msg) {
+      try {
+        const r = await client.call("send", msg);
+        if (r.error) stop(r.error);
+        else setTimeout(client.wake, 270);
+      } catch {
+        say("No se pudo enviar. Vuelve a pulsar.");
+      }
+    },
+  };
+  try {
+    const reply = await client.call("join", {
+      type: "join",
+      name,
+      icon,
+      photo: selectedPhoto,
+    });
+    if (peer !== client) return;
+    if (reply.error) return stop(reply.error);
+    client.start(reply.signal);
+  } catch (err) {
+    stop("No se pudo contactar con Supabase. " + err.message);
+  }
 }
 function sync() {
   let all = players.map(({ key, ...p }) => ({
