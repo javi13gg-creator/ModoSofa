@@ -255,11 +255,9 @@ function broadcastTV(s) {
       : !playing
         ? "Gana la puntuación más baja"
         : k
-          ? k.name +
-            " · " +
-            k.l +
-            " · " +
-            (k.voting ? "Votación · " + s.voteCount + " votos" : "¡Responde!")
+          ? k.paused
+            ? "Pausa · Respuesta impugnada · " + k.name + " recupera la " + k.l
+            : k.name + " · " + k.l + " · ¡Responde!"
           : s.event || "¡Piensa rápido!",
     ms: playing ? Math.max(0, (k?.until || s.deadline) - now()) : 0,
     players: [...s.all]
