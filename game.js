@@ -295,7 +295,7 @@ async function createRoom() {
   try {
     const result = await peer.call("create");
     qr = await QRCode.toDataURL(
-      new URL("./?s=" + room + "&v=4", location.href).href,
+      new URL("./?s=" + room + "&v=5", location.href).href,
       { width: 410, margin: 3 },
     );
     sync();
@@ -584,14 +584,14 @@ function action(p, { type, value, epoch }) {
         group: p.group,
         index: value,
         l: hands[p.group][value],
-        until: now() + 6000,
+        until: now() + 4000,
         paused: false,
       };
       state.epoch = ++rev;
     } else if (!lock && type === "skip") {
       skips.add(p.id);
       if (skips.size > active().length / 2) theme();
-    } else if (lock && !lock.paused && now() <= lock.until + 900) {
+    } else if (lock && !lock.paused && now() <= lock.until) {
       if (type === "pass" && lock.id === p.id) resolvePlay(true);
       else if (lock.group !== p.group && (type === "challenge" || (type === "vote" && value === false))) {
         // The letter stays reserved in the hand until resolvePlay accepts it.
@@ -608,7 +608,7 @@ function action(p, { type, value, epoch }) {
 }
 setInterval(() => {
   if (host && state.phase === "play") {
-    if (lock && !lock.paused && now() >= lock.until + 900) {
+    if (lock && !lock.paused && now() >= lock.until) {
       resolvePlay(false);
       sync();
     } else if (!lock && deadline && now() >= deadline) {
