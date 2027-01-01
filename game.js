@@ -67,10 +67,10 @@ function tile(x, y, a, c, l) {
 function home() {
  root.innerHTML=`<span class="tag">2 – 20 jugadores · Un móvil por persona</span><h1>¿A qué jugamos?</h1>
  <section class="gameMenu"><button onclick="createRoom()"><div class="artmark" aria-hidden="true"><b>A</b><b>M</b><b>Z</b></div><strong>¡Suelta la letra!</strong>Piensa rápido y vacía tu mano →</button>
- <button onclick="state.quiz=true;createRoom()"><div class="artmark" aria-hidden="true"><b>¿</b><b>✓</b><b>?</b></div><strong>Al día</strong>Burgos y cultura general · Fácil →</button></section>
+ <button onclick="state.quiz=true;createRoom()"><div class="artmark" aria-hidden="true"><b>¿</b><b>✓</b><b>?</b></div><strong>Al día</strong>Burgos y cultura general · Dos niveles →</button></section>
  ${button('Unirme con código','joinForm()','primary')}`
 }
-const padVersion = 10;
+const padVersion = 11;
 function joinForm(code = "") {
   if (!code && params.has("mando")) {
     try {
@@ -90,7 +90,7 @@ function choose(i) {
 }
 const players = [],
   channels = new Map();
-let state = { quiz:params.has("quiz"), total:10,seconds:20, phase: "lobby", mode: 0, pack: 0, round: 0 },
+let state = { quiz:params.has("quiz"), total:10,seconds:20,level:"medium", phase: "lobby", mode: 0, pack: 0, round: 0 },
   hands = {},
   skips = new Set(),
   deadline = 0,
@@ -580,7 +580,10 @@ function action(p, { type, value, epoch }) {
   }
   if(state.quiz&&type!=="reset"){
     if(type==="quizconfig"&&admin&&state.phase==="lobby"&&Array.isArray(value)&&quizLengths.includes(value[0])&&quizTimes.includes(value[1])){
-      [state.total,state.seconds]=value;sync();return;
+      if (value.length > 2 && !["medium","easy"].includes(value[2])) return;
+      [state.total,state.seconds]=value;
+      if (value.length > 2) state.level=value[2];
+      sync();return;
     }
     quizAction(p,type,value,epoch,admin);return;
   }
