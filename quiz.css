@@ -1,0 +1,224 @@
+.gameMenu,
+.qgrid,
+.qsettings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1em;
+}
+.gameMenu {
+  margin: 2em auto;
+  max-width: 980px;
+}
+.gameMenu button {
+  border: 3px solid var(--ink);
+  border-radius: 26px;
+  padding: 1.55em 1.15em;
+  text-align: left;
+  background: #c9bafa;
+  box-shadow: 4px 7px var(--ink);
+}
+.gameMenu button:last-child {
+  background: #ffbf62;
+}
+.gameMenu strong {
+  font-size: clamp(1.75em, 3.8vw, 3.8em);
+  display: block;
+  letter-spacing: -0.05em;
+  line-height: 1.06;
+  margin: 0.35em 0;
+}
+.gameMenu .artmark {
+  display: flex;
+  gap: 0.24em;
+  justify-content: center;
+  margin: 0.45em 0 1.2em;
+}
+.artmark b {
+  display: grid;
+  place-items: center;
+  transform: rotate(-12deg);
+  width: 1.65em;
+  height: 1.95em;
+  background: #fff9ec;
+  border: 3px solid;
+  border-radius: 0.28em;
+  font-size: clamp(2em, 4vw, 4em);
+  font-weight: 900;
+  box-shadow: 3px 4px var(--ink);
+}
+.artmark b:nth-child(2) {
+  transform: translateY(-0.16em) rotate(3deg);
+  background: #dafa73;
+}
+.artmark b:last-child {
+  transform: rotate(14deg);
+  background: #ff8e86;
+}
+.qbar,
+.qoption,
+.qrank > div {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.qbar {
+  justify-content: space-between;
+}
+.qbar strong {
+  font-size: 1.35em;
+  color: #5830c8;
+}
+.quiz {
+  max-width: 1150px;
+  margin: auto;
+}
+.quiz h1 {
+  font-size: clamp(26px, 3.25vw, 68px);
+  margin: 0.65em 0;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.qgrid {
+  margin: 1em auto 1.45em;
+}
+.qoption {
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 0 5px var(--ink);
+  padding: 0.8em;
+  font-size: clamp(18px, 1.9vw, 40px);
+  font-weight: 800;
+  text-align: left;
+  min-height: 4.1em;
+}
+.qoption b {
+  display: grid;
+  place-items: center;
+  border: 2px solid;
+  background: #fff9ec;
+  border-radius: 10px;
+  width: 2em;
+  height: 2em;
+  flex-shrink: 0;
+}
+.qoption span {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.qoption em {
+  font-size: 0.65em;
+  font-style: normal;
+}
+.opt0 {
+  background: #ff9382;
+}
+.opt1 {
+  background: #87d8fa;
+}
+.opt2 {
+  background: #ffd261;
+}
+.opt3 {
+  background: #bdaaff;
+}
+.qoption.selected {
+  outline: 4px solid var(--purple);
+  outline-offset: 3px;
+}
+.qoption.right {
+  background: var(--lime);
+}
+.qoption.faded {
+  background: #f4efe4;
+  color: #665e73;
+  box-shadow: none;
+}
+.quiz p {
+  margin: 1.25em 0;
+}
+.quiz p a {
+  display: inline;
+  font-size: 1em;
+  color: var(--purple);
+}
+.qrank {
+  margin: 1.2em auto;
+  max-width: 720px;
+}
+.qrank > div {
+  margin: 0.45em 0;
+  padding: 0.6em 1em;
+  text-align: left;
+  background: white;
+  border: 2px solid;
+  border-radius: 14px;
+}
+.qrank > div:first-child {
+  background: #ffdc76;
+}
+.qrank .mine {
+  outline: 3px solid var(--purple);
+}
+.qrank span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+body:has(.quiz) header {
+  padding-block: 0.65em;
+}
+body:has(.quiz) main {
+  padding-block: 0.4em;
+}
+.qsettings {
+  gap: 0.4em;
+}
+.qsettings select {
+  font-size: 0.93em;
+  padding: 0.6em 0.4em;
+}
+@media (max-width: 700px) {
+  .qgrid,
+  .gameMenu {
+    grid-template-columns: 1fr;
+    gap: 0.75em;
+  }
+  .gameMenu {
+    margin: 1em auto;
+  }
+  .gameMenu button {
+    padding: 1em;
+  }
+  .gameMenu .artmark {
+    float: right;
+    margin: 1.3em 0 0;
+    font-size: 0.57em;
+  }
+  .gameMenu strong {
+    font-size: 1.55em;
+  }
+  .qoption {
+    font-size: 1em;
+    padding: 0.55em;
+    min-height: 3.3em;
+    border-radius: 13px;
+  }
+  .qoption b {
+    width: 1.8em;
+    height: 1.8em;
+  }
+  .qbar .tag {
+    font-size: 0.7em;
+  }
+  .quiz h1 {
+    font-size: 1.4em;
+  }
+  .qoption em {
+    font-size: 0.74em;
+  }
+  .quiz p {
+    font-size: 0.94em;
+  }
+  .qsettings select {
+    font-size: 0.86em;
+  }
+}
