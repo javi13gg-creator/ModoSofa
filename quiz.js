@@ -1,5 +1,5 @@
 const quizLengths = [5, 10, 15, 20],
-  quizTimes = [15, 20, 30];
+  quizTimes = [5, 10, 15, 20, 30];
 let deck = [],
   correctIndex,
   choices = new Map(),
