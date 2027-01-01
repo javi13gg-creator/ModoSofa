@@ -30,10 +30,58 @@ const newsSources = {
   deport:
     "https://www.rtve.es/play/videos/esqui-de-montana-jjoo-milano-cortina-2026/oriol-cardona-ana-alonso-bronce-relevo-mixto/16948241/",
   fifa: "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/adidas-golden-boot-race-top-scorer?searchOverlay=1",
+  bu0: "https://www.vueltaburgos.com/es/gall-sentencia-la-vuelta-a-burgos-en-una-exhibicion-de-pellizzari-en-las-lagunas-de-neila/",
+  bu1: "https://movilidad.aytoburgos.es/es/web/cultura/-/sampedros",
+  bu2: "https://www.burgoscf.es/noticias/el-burgos-cf-cierra-un-2026-historico-mirando-a-un-2027-ilusionante",
+  bu3: "https://www.enaranda.es/evento/sonorama-miercoles-noche-agosto-2026/",
+  bu4: "https://www.atapuerca.org/es/atapuerca/excavaciones",
+  bu5: "https://cultura.aytoburgos.es/-/noche-blanca",
+  bu6: "https://www.ubu.es/cultura/teatro/las-noches-del-clunia-2026",
+  bu7: "https://www.fbcyl.es/noticias/2390/El%20San%20Pablo%20Burgos%20certifica%20la%20permanencia%20en%20ACB%20y%20el%20S%C3%BAper%20Agropal%20Palencia%20se%20jugar%C3%A1%20el%20pase%20a%20la%20F4%20de%20ascenso%20en%20un%20quinto%20partido%20decisivo",
+  bu8: "https://www.cajadeburgos.com/actividad/0200801576-salida-eclipse-monte-la-cuesta-adultos/",
+  bu9: "https://burgos.es/content/xxvi-festival-ebrovision-miranda-de-ebro",
+  bu10: "https://burgos2031.com/gracias-burgos/",
+  bu11: "https://www.burgos.es/provincia/cultura/fiestas/fiesta-del-colacho",
+  bu12: "https://ceg2023.capitalespanoladelagastronomia.es/hace-10-anos-burgos-elaboro-la-morcilla-de-187-metros-batiendo-el-record-guinness/",
+  bu13: "https://idjinscripciones.burgos.es/inscripcion/xxii-cross-internacional-de-atapuerca-carrera-y-relevos-populares/",
+  bu14: "https://destinoburgos.com/eventos/1/semana-cidiana-2026",
+  bu15: "https://idj.burgos.es/content/feria-de-la-cereza-del-valle-de-las-caderechas",
 };
 // Edición de enero de 2027. Primera opción correcta en origen, barajada al jugar.
 const newsBank =
-  `camp|España|¿Qué cantante presentó las Campanadas de RTVE para recibir 2027 en Madrid?|Manuel Carrasco|Pablo Alborán|Dani Martín|David Bisbal
+  `bu0|Burgos|¿Quién ganó la general de la Vuelta a Burgos 2026?|Felix Gall|Giulio Pellizzari|Mikel Landa|Enric Mas
+bu0|Burgos|¿Dónde acabó la última etapa de la Vuelta a Burgos 2026?|Lagunas de Neila|Picón Blanco|Alto del Castillo|Puerto del Manquillo
+bu1|Burgos|¿A quién se dedica la ofrenda floral de los Sampedros?|Santa María la Mayor|Santa Casilda|San Lesmes|San Pedro
+bu1|Burgos|¿Dónde bailan tradicionalmente los Gigantones y Gigantillos durante los Sampedros?|Plaza Mayor|Plaza de España|Plaza de Vega|Plaza de Roma
+bu2|Burgos|¿Quién eliminó al Burgos CF de la Copa del Rey en enero de 2026?|Valencia CF|Villarreal CF|Real Betis|Athletic Club
+bu2|Burgos|¿Hasta qué ronda de Copa llegó el Burgos CF en la temporada 2025/26?|Octavos de final|Cuartos de final|Semifinales|Dieciseisavos
+bu3|Burgos|¿En qué recinto de Aranda arrancó la programación nocturna del Sonorama 2026?|El Picón|El Plantío|La Quinta|El Montecillo
+bu3|Burgos|¿Qué festival abrió en Aranda con La Pegatina y Bebe en el cartel del miércoles de 2026?|Sonorama Ribera|Ebrovisión|Demandafolk|Festival Tribu
+bu4|Burgos|¿Desde qué año se excava de forma sistemática en la sierra de Atapuerca?|1978|1958|1988|1998
+bu4|Burgos|¿Cuándo suelen hacerse las campañas de excavación de Atapuerca?|Junio y julio|Abril y mayo|Agosto y septiembre|Enero y febrero
+bu5|Burgos|¿Qué cita cultural gratuita llenó las calles de Burgos el 23 de mayo de 2026?|La Noche Blanca|La Semana Cidiana|El Curpillos|Las Marzas
+bu5|Burgos|¿Qué día de la semana se celebra habitualmente la Noche Blanca de Burgos?|Sábado|Jueves|Viernes|Domingo
+bu6|Burgos|¿En qué teatro se celebraron Las Noches del Clunia en noviembre de 2026?|Teatro Principal|Teatro Romano de Clunia|Teatro Avenida|Teatro Apolo
+bu6|Burgos|¿En qué mes se programó el ciclo Las Noches del Clunia en Burgos en 2026?|Noviembre|Febrero|Junio|Septiembre
+bu7|Burgos|¿Quién entrenaba al San Pablo Burgos cuando aseguró la permanencia en la ACB en 2026?|Porfi Fisac|Joan Peñarroya|Pedro Martínez|Pablo Laso
+bu7|Burgos|¿Qué equipo perdió y permitió al San Pablo asegurar matemáticamente la permanencia en 2026?|Gran Canaria|Joventut|Baskonia|Unicaja
+bu8|Burgos|¿A qué hora del día se vio la fase total del eclipse de agosto de 2026 en Burgos?|Al atardecer|Al amanecer|Al mediodía|A media mañana
+bu8|Burgos|¿Hacia dónde tocaba mirar en Burgos para ver el eclipse solar de agosto de 2026?|Oeste|Este|Norte|Sur
+bu9|Burgos|¿Qué ciudad burgalesa acogió el festival Ebrovisión 2026?|Miranda de Ebro|Aranda de Duero|Burgos|Medina de Pomar
+bu9|Burgos|¿Cuántos escenarios anunció el Ebrovisión de 2026?|Nueve|Tres|Cinco|Doce
+bu10|Burgos|¿Para qué año aspiraba Burgos a ser Capital Europea de la Cultura en la selección de 2026?|2031|2028|2030|2035
+bu10|Burgos|¿Qué título buscaba Burgos con su candidatura de 2031?|Capital Europea de la Cultura|Capital Mundial del Libro|Capital Verde Europea|Capital Europea del Deporte
+bu11|Burgos|¿En qué pueblo de Burgos se celebra El Colacho?|Castrillo de Murcia|Castrillo del Val|Castrillo de la Vega|Castrillo de Riopisuerga
+bu11|Burgos|¿A qué festividad sigue el domingo de El Colacho?|Corpus Christi|Domingo de Ramos|San Juan|Todos los Santos
+bu12|Burgos|¿Cuánto medía en crudo la morcilla de récord elaborada en Burgos en 2013?|187,2 metros|87,2 metros|127,2 metros|287,2 metros
+bu12|Burgos|¿Qué se tomó como referencia para la longitud de la morcilla de récord de Burgos?|Las dos torres de la catedral sumadas|El puente de San Pablo|El paseo del Espolón|La muralla del castillo
+bu13|Burgos|¿Qué edición del Cross Internacional de Atapuerca se celebró en 2026?|22.ª|12.ª|32.ª|42.ª
+bu13|Burgos|¿En qué mes se disputó el Cross Internacional de Atapuerca de 2026?|Noviembre|Enero|Marzo|Septiembre
+bu14|Burgos|¿Qué nombre tenía el protagonista de la Semana Cidiana de Burgos?|Rodrigo Díaz de Vivar|Fernán González|Diego Porcelos|Alfonso VI
+bu14|Burgos|¿Cuántos días abarcó la Semana Cidiana de Burgos de 2026?|Nueve|Cinco|Siete|Doce
+bu15|Burgos|¿Qué pueblo acoge la Feria de la Cereza del Valle de las Caderechas?|Salas de Bureba|Salas de los Infantes|Oña|Poza de la Sal
+bu15|Burgos|¿Qué fruta tardía protagoniza la feria de verano de Salas de Bureba?|Cereza|Manzana|Pera|Ciruela
+camp|España|¿Qué cantante presentó las Campanadas de RTVE para recibir 2027 en Madrid?|Manuel Carrasco|Pablo Alborán|Dani Martín|David Bisbal
 camp|Televisión|¿Desde dónde dio RTVE las Campanadas peninsulares que abrieron 2027?|Puerta del Sol|Plaza Mayor|Plaza de España|Puerta de Alcalá
 dec|Burgos|¿Qué localidad burgalesa recibió una gran parte del Gordo de Navidad de 2026?|Aranda de Duero|Miranda de Ebro|Lerma|Briviesca
 dec|España|¿Qué número ganó el Gordo de Navidad de 2026?|11076|41078|72480|88008
