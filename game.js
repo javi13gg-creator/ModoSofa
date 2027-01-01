@@ -70,7 +70,14 @@ function home() {
  <button onclick="state.quiz=true;createRoom()"><div class="artmark" aria-hidden="true"><b>¿</b><b>✓</b><b>?</b></div><strong>Al día</strong>Concurso de actualidad · Enero 2027 →</button></section>
  ${button('Unirme con código','joinForm()','primary')}`
 }
+const padVersion = 7;
 function joinForm(code = "") {
+  if (!code && params.has("mando")) {
+    try {
+      const rooms = Object.keys(sessionStorage).filter(k => /^ms3-[A-Z0-9]{6}$/.test(k));
+      if (rooms.length === 1) code = rooms[0].slice(4);
+    } catch {}
+  }
   root.innerHTML = `<form class="box" onsubmit="join(event)"><h2>${params.has("gestion") ? "Gestión y mando" : "Entra en la sala"}</h2>${params.has("gestion") ? "<small>Entra primero para gestionar los perfiles y jugar. Abre la pantalla TV antes para ver el código.</small>" : ""}<label>Código de la tele<input id="code" maxlength="6" required pattern="[a-zA-Z0-9]{6}" style="text-transform:uppercase" value="${code}"></label><label>Tu nombre<input id="name" required maxlength="16" autocomplete="given-name"></label>${photoControl("self")}<small>Foto opcional y visible en la sala. Si no tienes foto, elige un avatar.</small><div class="row">${faces.map((f, i) => button(f, "choose(" + i + ")", "avatar " + (i === icon ? "picked" : ""))).join("")}</div><button class="primary">Entrar →</button></form>`;
   setPicture("self", selectedPhoto);
   document.querySelectorAll(".avatar").forEach((b) => (b.type = "button"));
@@ -298,7 +305,7 @@ async function createRoom() {
   try {
     const result = await peer.call("create");
     qr = await QRCode.toDataURL(
-      new URL("./?s=" + room + "&v=6", location.href).href,
+      new URL("./?s=" + room + "&v=" + padVersion, location.href).href,
       { width: 410, margin: 3 },
     );
     sync();
@@ -365,6 +372,18 @@ async function join(e) {
     clearTimeout(timeout);
     entered = true;
     version = reply.version;
+    if (reply.state.minPadVersion > padVersion) {
+      const url = new URL("./", location.href);
+      url.searchParams.set("s", room);
+      url.searchParams.set("v", reply.state.minPadVersion);
+      stop("Actualiza el mando para continuar con tu jugador.");
+      const update = document.createElement("button");
+      update.type = "button";
+      update.textContent = "Actualizar mando";
+      update.onclick = () => location.replace(url.href);
+      root.querySelector("p").after(update);
+      return;
+    }
     render(reply.state);
   };
   link = {
@@ -400,6 +419,11 @@ function sync() {
   }));
   let base = {
     ...state,
+    // Older letter-only clients show result for every unknown phase.
+    ...(state.quiz ? {
+      minPadVersion: 6,
+      result: "Para jugar a Al día, recarga esta pestaña y entra con el mismo código y nombre."
+    } : {}),
     all,
     admin: castPlayer?.id ?? active()[0]?.id,
     now: now(),
