@@ -16,7 +16,12 @@ function portrait(v) {
   return validPhoto(v) ? '<img alt="" class="portrait" src="' + v + '">' : "";
 }
 function photoControl(id) {
-  return `<label class="picker"><span id="${id}View"></span>📷 Elegir foto<input type="file" accept="image/*" onchange="readPhoto(this,'${id}')"></label> <button type="button" class="small" onclick="setPicture('${id}','')">Quitar foto</button>`;
+  const facing = id === "self" ? "user" : "environment";
+  return `<div role="group" aria-label="Foto del jugador">
+    <label class="picker">📷 Hacer foto<input type="file" accept="image/*" capture="${facing}" onchange="readPhoto(this,'${id}')"></label>
+    <label class="picker" style="background:white">🖼️ Galería<input type="file" accept="image/*" onchange="readPhoto(this,'${id}')"></label>
+    <div><span id="${id}View"></span><button type="button" class="small" onclick="setPicture('${id}','')">Quitar foto</button></div>
+  </div>`;
 }
 function setPicture(id, v) {
   if (id === "self") selectedPhoto = v;
