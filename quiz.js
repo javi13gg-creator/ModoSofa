@@ -13,6 +13,9 @@ function shuffled(a) {
   }
   return arr;
 }
+function quizBank(s) {
+  return s.level === "medium" ? mediumBank : newsBank;
+}
 function dealQuiz() {
   // Favor the least recently seen questions, with one story per match.
   let history = [];
@@ -20,7 +23,7 @@ function dealQuiz() {
     const saved = JSON.parse(localStorage.getItem("ms.news.2027-01"));
     if (Array.isArray(saved)) history = saved;
   } catch {}
-  const pool = shuffled(newsBank).sort(
+  const pool = shuffled(quizBank(state)).sort(
     (a, b) => history.indexOf(a[2]) - history.indexOf(b[2]),
   );
   // Two local questions per five, never adjacent across blocks.
@@ -144,9 +147,10 @@ function switchGame(kind) {
   send("game", kind);
 }
 function quizSettings(s, admin) {
+  const level = s.level === "medium" ? "medium" : "easy";
   const selector = (id, items, current, unit) =>
-    `<select id="${id}" ${admin ? "" : "disabled"} onchange="send('quizconfig',[+document.getElementById('qty').value,+document.getElementById('duration').value])">${items.map((n) => `<option value="${n}" ${n === current ? "selected" : ""}>${n} ${unit}</option>`).join("")}</select>`;
-  return `<div class="qsettings">${selector("qty", quizLengths, s.total, "preguntas")}${selector("duration", quizTimes, s.seconds, "segundos")}</div><p>Elige una de cuatro opciones. Cada acierto suma de 500 a 1.000 puntos según tu rapidez.</p><small>Nivel fácil · ${newsBank.length} preguntas · 2 de cada 5 sobre Burgos</small>`;
+    `<select id="${id}" ${admin ? "" : "disabled"} onchange="send('quizconfig',[+document.getElementById('qty').value,+document.getElementById('duration').value,document.getElementById('difficulty').value])">${items.map((n) => `<option value="${n}" ${n === current ? "selected" : ""}>${n} ${unit}</option>`).join("")}</select>`;
+  return `<label>Dificultad<select id="difficulty" ${admin ? "" : "disabled"} onchange="send('quizconfig',[+document.getElementById('qty').value,+document.getElementById('duration').value,this.value])"><option value="easy" ${level==="easy"?"selected":""}>Fácil</option><option value="medium" ${level==="medium"?"selected":""}>Intermedio</option></select></label><div class="qsettings">${selector("qty", quizLengths, s.total, "preguntas")}${selector("duration", quizTimes, s.seconds, "segundos")}</div><p>Elige una de cuatro opciones. Cada acierto suma de 500 a 1.000 puntos según tu rapidez.</p><small>${quizBank(s).length} preguntas · 2 de cada 5 sobre Burgos</small>`;
 }
 function quizRanking(s) {
   const order = [...s.all].sort((a, b) => b.score - a.score);
