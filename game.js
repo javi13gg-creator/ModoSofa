@@ -184,39 +184,126 @@ function join(e) {
     crypto.getRandomValues(new Uint8Array(16)),
     (b) => b.toString(16).padStart(2, "0"),
   ).join(""));
-  let instance = new Peer();
-  peer = instance;
-  root.innerHTML = "<h2>Conectando…</h2>";
-  function fail(t) {
-    if (peer !== instance) return;
-    $("#profiles").close();
-    peer = null;
-    instance.destroy();
-    joinForm(room);
-    $("#name").value = name;
-    say(t);
-  }
-  let to = setTimeout(
-    () => fail("No hay respuesta. Revisa el código y la red."),
-    15000,
-  );
-  instance.on("error", () =>
-    fail("No se pudo conectar. Revisa el código y la red."),
-  );
-  instance.on("open", () => {
-    link = instance.connect("modosofa-" + room, { reliable: true });
-    link.on("open", () =>
-      link.send({ type: "join", key, name, icon, photo: selectedPhoto }),
-    );
-    link.on("close", () =>
-      fail("Se perdió la conexión. Pulsa Entrar para volver."),
-    );
-    link.on("data", (s) => {
-      clearTimeout(to);
-      if (s.error) return fail(s.error);
-      render(s);
+  function connect(attempt) {
+    const instance = new Peer();
+    peer = instance;
+    let channel,
+      timeout,
+      joined = false,
+      stage = "servicio",
+      negotiating = false;
+    root.innerHTML = `<section class="box"><span class="tag">Sala ${room}</span><h2>${attempt ? "Reintentando…" : "Conectando…"}</h2><p id="progress">Contactando con el servicio de salas…</p><button id="cancelJoin">Cancelar</button></section>`;
+    function stop(message, retry = true) {
+      if (peer !== instance) return;
+      clearTimeout(timeout);
+      peer = null;
+      link = null;
+      instance.destroy();
+      $("#profiles").close();
+      if (retry && (!attempt || joined)) return connect(1);
+      joinForm(room);
+      $("#name").value = name;
+      if (message) {
+        const note = document.createElement("p");
+        note.setAttribute("role", "alert");
+        note.textContent = message;
+        root.querySelector("h2").after(note);
+      }
+    }
+    function failure() {
+      if (joined) return stop("Se perdió la conexión con la sala.");
+      if (!navigator.onLine)
+        return stop("El móvil está sin conexión. Comprueba la wifi.", false);
+      if (stage === "servicio")
+        return stop(
+          "No se pudo contactar con PeerJS. Revisa Internet y abre esta página en Chrome.",
+        );
+      if (stage === "registro")
+        return stop(
+          "El mando conectó, pero la sala no confirmó tu entrada. Comprueba que la tablet sigue activa.",
+        );
+      stop(
+        negotiating
+          ? "La tablet respondió, pero no se pudo abrir la conexión WebRTC. Prueba con la misma wifi y revisa el permiso de red local."
+          : "No llegó respuesta de la sala. Comprueba el código y que la tablet tenga abierta la partida.",
+      );
+    }
+    $("#cancelJoin").onclick = () => stop("", false);
+    function wait(ms) {
+      clearTimeout(timeout);
+      timeout = setTimeout(failure, ms);
+    }
+    wait(10000);
+    instance.on("error", (err) => {
+      if (peer !== instance) return;
+      if (joined && channel?.open) return;
+      if (err.type === "peer-unavailable")
+        return stop(
+          "La sala " +
+            room +
+            " no está disponible. Comprueba el código actual en la tele.",
+        );
+      if (err.type === "browser-incompatible")
+        return stop(
+          "Este navegador no admite WebRTC. Abre el mando en Chrome.",
+          false,
+        );
+      failure();
     });
-  });
+    instance.on("open", () => {
+      if (peer !== instance || channel) return;
+      stage = "enlace";
+      $("#progress").textContent = "Buscando la pantalla de la sala…";
+      // Keep direct candidates and add TCP variants of PeerJS's own TURN URLs on retry.
+      const config = instance.options?.config;
+      if (attempt && config?.iceServers) {
+        instance.options.config = {
+          ...config,
+          iceServers: config.iceServers.map((server) => {
+            const urls = [].concat(server.urls);
+            const tcp = urls
+              .filter((u) => /^turn:[^?]+$/.test(u))
+              .map((u) => u + "?transport=tcp");
+            return tcp.length ? { ...server, urls: [...urls, ...tcp] } : server;
+          }),
+        };
+      }
+      wait(attempt ? 22000 : 12000);
+      try {
+        channel = instance.connect("modosofa-" + room, { reliable: true });
+      } catch {
+        return failure();
+      }
+      if (!channel) return failure();
+      link = channel;
+      channel.on("iceStateChanged", (value) => {
+        if (peer !== instance || stage !== "enlace") return;
+        if (["checking", "connected", "completed"].includes(value)) {
+          negotiating = true;
+          $("#progress").textContent =
+            "Pantalla localizada. Conectando el mando…";
+        }
+      });
+      channel.on("open", () => {
+        if (peer !== instance) return;
+        stage = "registro";
+        $("#progress").textContent = "Confirmando tu entrada…";
+        wait(10000);
+        channel.send({ type: "join", key, name, icon, photo: selectedPhoto });
+      });
+      channel.on("close", failure);
+      channel.on("error", failure);
+      channel.on("data", (s) => {
+        if (peer !== instance) return;
+        clearTimeout(timeout);
+        if (s.error) return stop(s.error, false);
+        joined = true;
+        stage = "listo";
+        render(s);
+      });
+    });
+  }
+  connect(0);
 }
 function sync() {
   let all = players.map(({ key, ...p }) => ({
