@@ -65,7 +65,10 @@ function tile(x, y, a, c, l) {
   return `<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-78" y="-98" width="172" height="218" rx="26" fill="#221c3c"/><rect x="-86" y="-109" width="172" height="218" rx="26" fill="${c}"/><text stroke="none" fill="#221c3c" text-anchor="middle" font-size="128" font-weight="950" y="25">${l}</text><path d="M-25 46v8m50-8v8m-36 4q11 17 22 0" fill="none"/></g>`;
 }
 function home() {
-  root.innerHTML = `<section class="hero"><div><span class="tag">2 – 20 jugadores</span><h1>¡Suelta<br>la <span style="color:var(--purple)">letra!</span></h1><p>Cinco letras en tu móvil, un tema en la tele. ¡Di tu respuesta antes que los demás!</p><div class="row">${button("Crear sala ↗", "createRoom()", "primary")}${button("Unirme", "joinForm()")}</div></div><svg class="art" viewBox="0 0 550 460" stroke="#221c3c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path fill="#bba7ff" stroke="none" d="M78 310C-48 137 144 18 325 53S600 282 445 381 138 420 78 310"/><path fill="#ffcc57" d="M80 27l11 36 36 10-36 11-11 38-11-38-37-11 37-10zM464 326l10 34 31 9-31 9-10 33-10-33-32-9 32-9z"/><path d="M438 102l23-43m-3 61 48-22M80 361l-31 24M102 378l-9 37"/>${tile(151, 230, -22, "#ff8368", "A")}${tile(393, 215, 19, "#ffcf53", "Z")}${tile(270, 250, -6, "#dafa73", "M")}</svg></section>`;
+ root.innerHTML=`<span class="tag">2 – 20 jugadores · Un móvil por persona</span><h1>¿A qué jugamos?</h1>
+ <section class="gameMenu"><button onclick="createRoom()"><div class="artmark" aria-hidden="true"><b>A</b><b>M</b><b>Z</b></div><strong>¡Suelta la letra!</strong>Piensa rápido y vacía tu mano →</button>
+ <button onclick="state.quiz=true;createRoom()"><div class="artmark" aria-hidden="true"><b>¿</b><b>✓</b><b>?</b></div><strong>Al día</strong>Concurso de actualidad · Enero 2027 →</button></section>
+ ${button('Unirme con código','joinForm()','primary')}`
 }
 function joinForm(code = "") {
   root.innerHTML = `<form class="box" onsubmit="join(event)"><h2>${params.has("gestion") ? "Gestión y mando" : "Entra en la sala"}</h2>${params.has("gestion") ? "<small>Entra primero para gestionar los perfiles y jugar. Abre la pantalla TV antes para ver el código.</small>" : ""}<label>Código de la tele<input id="code" maxlength="6" required pattern="[a-zA-Z0-9]{6}" style="text-transform:uppercase" value="${code}"></label><label>Tu nombre<input id="name" required maxlength="16" autocomplete="given-name"></label>${photoControl("self")}<small>Foto opcional y visible en la sala. Si no tienes foto, elige un avatar.</small><div class="row">${faces.map((f, i) => button(f, "choose(" + i + ")", "avatar " + (i === icon ? "picked" : ""))).join("")}</div><button class="primary">Entrar →</button></form>`;
@@ -80,7 +83,7 @@ function choose(i) {
 }
 const players = [],
   channels = new Map();
-let state = { phase: "lobby", mode: 0, pack: 0, round: 0 },
+let state = { quiz:params.has("quiz"), total:10,seconds:20, phase: "lobby", mode: 0, pack: 0, round: 0 },
   hands = {},
   skips = new Set(),
   deadline = 0,
@@ -151,8 +154,8 @@ function transport(secret, code, side) {
               ? 1600
               : ready
                 ? side === "host"
-                  ? (lock && !lock.paused ? 450 : 1200)
-                  : (view?.phase === "play" ? 1400 : 3700)
+                  ? ((lock && !lock.paused) || state.phase==="question" ? 450 : 1200)
+                  : (["play","question","solution"].includes(view?.phase) ? 1100 : 3700)
                 : side === "host"
                   ? 510
                   : 820,
@@ -295,7 +298,7 @@ async function createRoom() {
   try {
     const result = await peer.call("create");
     qr = await QRCode.toDataURL(
-      new URL("./?s=" + room + "&v=5", location.href).href,
+      new URL("./?s=" + room + "&v=6", location.href).href,
       { width: 410, margin: 3 },
     );
     sync();
@@ -411,6 +414,7 @@ function sync() {
     ...(castPlayer
       ? {
           you: castPlayer.id,
+          ...(state.quiz ? quizPrivate(castPlayer.id):{}),
           hand: hands[castPlayer.group] || [],
           skipped: skips.has(castPlayer.id),
         }
@@ -429,6 +433,7 @@ function sync() {
           ...(base.phase === "lobby" ? { photo } : {}),
         })),
         you: p.id,
+        ...(state.quiz ? quizPrivate(p.id):{}),
         hand: hands[p.group] || [],
         skipped: skips.has(p.id),
       });
@@ -515,6 +520,9 @@ function finish() {
   state.epoch = ++rev;
 }
 function reset() {
+  delete state.card; delete state.topic; delete state.result;
+  state.epoch=++rev;state.round=0;
+  if(typeof choices!=="undefined")choices.clear();
   state.phase = "lobby";
   lock = null;
   deadline = 0;
@@ -543,6 +551,15 @@ function action(p, { type, value, epoch }) {
   let admin = !p || (castPlayer || active()[0]) === p;
   if (type === "profile" && admin && state.phase === "lobby")
     return editRoster(value);
+  if(type==="game"&&admin&&state.phase==="lobby"&&typeof value==="boolean"){
+    state.quiz=value;sync();return;
+  }
+  if(state.quiz&&type!=="reset"){
+    if(type==="quizconfig"&&admin&&state.phase==="lobby"&&Array.isArray(value)&&quizLengths.includes(value[0])&&quizTimes.includes(value[1])){
+      [state.total,state.seconds]=value;sync();return;
+    }
+    quizAction(p,type,value,epoch,admin);return;
+  }
   if (type === "resume" && admin && lock?.paused && epoch === state.epoch) {
     if (state.mode === 1) deadline = now() + lock.remaining;
     lock = null;
@@ -607,6 +624,7 @@ function action(p, { type, value, epoch }) {
   sync();
 }
 setInterval(() => {
+  if(host&&state.phase==="question"&&now()>=deadline){revealQuiz();sync()}
   if (host && state.phase === "play") {
     if (lock && !lock.paused && now() >= lock.until) {
       resolvePlay(false);
@@ -643,6 +661,10 @@ function render(s) {
         portraitCache.set(person.id, validPhoto(person.photo));
       person.photo = portraitCache.get(person.id) || "";
     }
+  if(s.quiz&&(s.epoch!==view?.epoch||s.choice!=null)){
+    newsWaiting=false;
+    if(s.phase==="solution"&&s.epoch!==view?.epoch)beep(s.earned===0?210:840);
+  }
   if (view !== s) offset = s.now - now();
   view = s;
   showSaved();
@@ -651,6 +673,7 @@ function render(s) {
     mine = s.all.find((p) => p.id === s.you),
     admin = displayOnly || s.admin === s.you,
     n = s.all.filter((p) => p.online && !p.out).length;
+  if(s.quiz&&s.phase!=="lobby"){quizView(s,admin);return}
   let scores =
     '<div class="players">' +
     [...s.all]
@@ -667,7 +690,7 @@ function render(s) {
   if (s.phase === "lobby") {
     let select = (id, items, value) =>
       `<select id="${id}" onchange="configure()" ${admin ? "" : "disabled"}>${items.map((v, i) => `<option value="${i}" ${i === value ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-    root.innerHTML = `<section class="${displayOnly ? "lobby" : ""}">${displayOnly ? `<div class="box"><h2>Escanea para jugar</h2><img class="qr" src="${qr}" alt="QR para entrar"><div class="code">${room}</div>Un móvil por jugador</div>` : ""}<div><span class="tag">${displayOnly ? "¡Suelta la letra!" : "Sala " + room}</span><h2>${n ? "Jugadores · " + n + "/20" : "Esperando jugadores…"}</h2>${scores}${admin && !displayOnly ? button("＋ Jugadores con foto", "manage()", "small") : ""}<div style="max-width:420px;margin:auto"><label>Temas${select("pack", ["Familia", "Amigos", "Infantil"], s.pack)}</label><label>Modo${select("mode", modes, s.mode)}</label><p>${rulesText[s.mode]}</p><br>${admin ? button(n < 2 ? "Faltan " + (2 - n) + " para empezar" : "Empezar partida →", "send('start')", "primary", n < 2) : "Espera a que empiece la partida."}</div></div></section>`;
+    root.innerHTML = `<section class="${displayOnly ? "lobby" : ""}">${displayOnly ? `<div class="box"><h2>Escanea para jugar</h2><img class="qr" src="${qr}" alt="QR para entrar"><div class="code">${room}</div>Un móvil por jugador</div>` : ""}<div><span class="tag">${displayOnly ? (s.quiz?"Al día · Actualidad":"¡Suelta la letra!") : "Sala " + room}</span><h2>${n ? "Jugadores · " + n + "/20" : "Esperando jugadores…"}</h2>${scores}${admin && !displayOnly ? button("＋ Jugadores con foto", "manage()", "small") : ""}<div style="max-width:420px;margin:auto"><label>Juego<select id="gameType" ${admin?'':'disabled'} onchange="send('game',this.value==='quiz')"><option value="letters" ${s.quiz?'':'selected'}>¡Suelta la letra!</option><option value="quiz" ${s.quiz?'selected':''}>Al día · Actualidad</option></select></label>${s.quiz?quizSettings(s,admin):`<label>Temas${select("pack", ["Familia", "Amigos", "Infantil"], s.pack)}</label><label>Modo${select("mode", modes, s.mode)}</label><p>${rulesText[s.mode]}</p>`}<br>${admin ? button(n < 2 ? "Faltan " + (2 - n) + " para empezar" : "Empezar partida →", "send('start')", "primary", n < 2) : "Espera a que empiece la partida."}</div></div></section>`;
     return;
   }
   if (s.phase !== "play") {
