@@ -70,7 +70,7 @@ function home() {
  <button onclick="state.quiz=true;createRoom()"><div class="artmark" aria-hidden="true"><b>¿</b><b>✓</b><b>?</b></div><strong>Al día</strong>Burgos y cultura general · Fácil →</button></section>
  ${button('Unirme con código','joinForm()','primary')}`
 }
-const padVersion = 9;
+const padVersion = 10;
 function joinForm(code = "") {
   if (!code && params.has("mando")) {
     try {
