@@ -337,3 +337,55 @@ dialog::backdrop {
     font-size: 1em;
   }
 }
+[hidden] {
+  display: none !important;
+}
+.castBtn svg,
+.portrait {
+  vertical-align: middle;
+}
+.portrait {
+  width: 2.4em;
+  height: 2.4em;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-right: 0.3em;
+  border: 2px solid var(--ink);
+}
+.picker {
+  display: inline-block;
+  cursor: pointer;
+  background: #dafa73;
+  color: var(--ink);
+  padding: 0.65em;
+  border-radius: 14px;
+  border: 2px solid;
+  font-weight: 750;
+}
+.picker input {
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  position: absolute;
+}
+.picker:focus-within {
+  outline: 3px solid var(--purple);
+}
+dialog {
+  max-height: 90dvh;
+  overflow: auto;
+}
+#profiles {
+  text-align: center;
+}
+@media (max-width: 680px) {
+  .castlabel {
+    display: none;
+  }
+  header {
+    flex-wrap: wrap;
+  }
+  nav button {
+    padding: 0.5em;
+  }
+}

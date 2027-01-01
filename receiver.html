@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><meta name="theme-color" content="#fff9ec" /><title>
+    ¡Suelta la letra! · ModoSofá
+  </title>
+  <link rel="stylesheet" href="font.css" /><link
+    rel="stylesheet"
+    href="style.css"
+  />
+  <header>
+    <a href="./"
+      ><svg
+        width="44"
+        height="38"
+        viewBox="0 0 48 40"
+        fill="#ff775e"
+        stroke="currentColor"
+        stroke-width="3"
+      >
+        <rect x="7" y="4" width="34" height="24" rx="8" />
+        <path
+          d="M7 34v4m34-4v4M3 19a5 5 0 0 1 10 0v5h22v-5a5 5 0 0 1 10 0v11q0 4-5 4H8q-5 0-5-4Z"
+        />
+        <path d="M19 11v4m10-4v4" /></svg
+      >ModoSofá</a
+    >
+    <nav>
+      <button onclick="rules.showModal()">? &nbsp; Cómo jugar</button
+      ><button
+        onclick="
+          document.fullscreenElement
+            ? document.exitFullscreen()
+            : document.documentElement.requestFullscreen?.()
+        "
+        aria-label="Pantalla completa"
+      >
+        ⛶
+      </button>
+    </nav>
+  </header>
+  <main id="app"></main>
+  <aside id="notice" role="status"></aside>
+  <dialog id="rules">
+    <h2>Cómo jugar</h2>
+    <p>
+      Escanead el QR. Cada persona recibe cinco letras en su móvil. No hay
+      turnos.
+    </p>
+    <p>
+      Cuando tengas una idea, toca su inicial y di la respuesta en voz alta.
+      Ignorad los artículos. No vale repetir respuestas en el mismo tema.
+    </p>
+    <p>
+      Tienes 3 segundos. Si te quedas en blanco, pulsa «Paso». Los demás pueden
+      impugnar y votar durante 6 segundos. Si más de la mitad de los rivales
+      conectados la rechaza, o si pasas, conservas tu letra y recibes otra.
+    </p>
+    <p>
+      Cada tres aciertos cambia el tema, aunque los dé la misma persona. Si os
+      atascáis, una mayoría puede saltarlo.
+    </p>
+    <p>
+      Vacía tu mano para ganar la ronda. Cada letra restante suma los puntos que
+      aparecen en ella. En torneo, cuando alguien llegue a 40 gana quien tenga
+      menos. En eliminación sale quien más puntos tenga en la ronda, con
+      desempate al azar.
+    </p>
+    <button class="primary" onclick="rules.close()">Entendido</button>
+  </dialog>
+  <script src="deps.min.js"></script>
+  <script src="topics.js"></script>
+  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <script src="extras.js"></script>
+  <script src="game.js"></script>
+</html>

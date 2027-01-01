@@ -68,10 +68,12 @@ function home() {
   root.innerHTML = `<section class="hero"><div><span class="tag">2 – 20 jugadores</span><h1>¡Suelta<br>la <span style="color:var(--purple)">letra!</span></h1><p>Cinco letras en tu móvil, un tema en la tele. ¡Di tu respuesta antes que los demás!</p><div class="row">${button("Crear sala ↗", "createRoom()", "primary")}${button("Unirme", "joinForm()")}</div></div><svg class="art" viewBox="0 0 550 460" stroke="#221c3c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path fill="#bba7ff" stroke="none" d="M78 310C-48 137 144 18 325 53S600 282 445 381 138 420 78 310"/><path fill="#ffcc57" d="M80 27l11 36 36 10-36 11-11 38-11-38-37-11 37-10zM464 326l10 34 31 9-31 9-10 33-10-33-32-9 32-9z"/><path d="M438 102l23-43m-3 61 48-22M80 361l-31 24M102 378l-9 37"/>${tile(151, 230, -22, "#ff8368", "A")}${tile(393, 215, 19, "#ffcf53", "Z")}${tile(270, 250, -6, "#dafa73", "M")}</svg></section>`;
 }
 function joinForm(code = "") {
-  root.innerHTML = `<form class="box" onsubmit="join(event)"><h2>Entra en la sala</h2><label>Código de la tele<input id="code" maxlength="6" required pattern="[a-zA-Z0-9]{6}" style="text-transform:uppercase" value="${code}"></label><label>Tu nombre<input id="name" required maxlength="16" autocomplete="given-name"></label>Elige tu avatar<div class="row">${faces.map((f, i) => button(f, "choose(" + i + ")", "avatar " + (i === icon ? "picked" : ""))).join("")}</div><button class="primary">Entrar →</button></form>`;
+  root.innerHTML = `<form class="box" onsubmit="join(event)"><h2>${params.has("gestion") ? "Gestión y mando" : "Entra en la sala"}</h2>${params.has("gestion") ? "<small>Entra primero para gestionar los perfiles y jugar. Abre la pantalla TV antes para ver el código.</small>" : ""}<label>Código de la tele<input id="code" maxlength="6" required pattern="[a-zA-Z0-9]{6}" style="text-transform:uppercase" value="${code}"></label><label>Tu nombre<input id="name" required maxlength="16" autocomplete="given-name"></label>${photoControl("self")}<small>Foto opcional y visible en la sala. Si no tienes foto, elige un avatar.</small><div class="row">${faces.map((f, i) => button(f, "choose(" + i + ")", "avatar " + (i === icon ? "picked" : ""))).join("")}</div><button class="primary">Entrar →</button></form>`;
+  setPicture("self", selectedPhoto);
   document.querySelectorAll(".avatar").forEach((b) => (b.type = "button"));
 }
 function choose(i) {
+  setPicture("self", "");
   icon = i;
   $(".picked").classList.remove("picked");
   document.querySelectorAll(".avatar")[i].classList.add("picked");
@@ -93,13 +95,14 @@ const active = () => players.filter((p) => p.online && !p.out),
 function createRoom() {
   unlock();
   host = true;
+  document.addEventListener("pointerdown", unlock, { once: true });
   room = Array.from({ length: 6 }, () =>
     pick("ABCDEFGHJKLMNPQRSTUVWXYZ23456789"),
   ).join("");
   root.innerHTML = "<h2>Abriendo sala…</h2>";
   peer = new Peer("modosofa-" + room);
   peer.on("open", async () => {
-    qr = await QRCode.toDataURL(location.href.split("?")[0] + "?s=" + room, {
+    qr = await QRCode.toDataURL(new URL("./?s=" + room, location.href).href, {
       width: 410,
       margin: 3,
     });
@@ -138,10 +141,12 @@ function createRoom() {
         id: ++rev,
         key: m.key,
         name,
-        face: faces[m.icon] || faces[0],
+        face: (Number.isInteger(m.icon) && faces[m.icon]) || faces[0],
+        photo: validPhoto(m.photo) || roster.get(normalized(name))?.photo || "",
         score: 0,
       };
       if (!old) players.push(p);
+      else if (validPhoto(m.photo)) p.photo = m.photo;
       channels.set(p.id, c);
       p.online = true;
       sync();
@@ -170,6 +175,7 @@ function createRoom() {
 }
 function join(e) {
   e.preventDefault();
+  if (photoBusy) return say("Espera a que se procese la foto.");
   unlock();
   room = $("#code").value.toUpperCase();
   let name = $("#name").value.trim();
@@ -183,6 +189,7 @@ function join(e) {
   root.innerHTML = "<h2>Conectando…</h2>";
   function fail(t) {
     if (peer !== instance) return;
+    $("#profiles").close();
     peer = null;
     instance.destroy();
     joinForm(room);
@@ -198,7 +205,9 @@ function join(e) {
   );
   instance.on("open", () => {
     link = instance.connect("modosofa-" + room, { reliable: true });
-    link.on("open", () => link.send({ type: "join", key, name, icon }));
+    link.on("open", () =>
+      link.send({ type: "join", key, name, icon, photo: selectedPhoto }),
+    );
     link.on("close", () =>
       fail("Se perdió la conexión. Pulsa Entrar para volver."),
     );
@@ -224,18 +233,24 @@ function sync() {
     skips: skips.size,
     voteCount: Object.keys(votes).length,
   };
-  render(base);
+  render({ ...base, profiles: [...roster.values()] });
   for (let p of players)
     if (channels.get(p.id)?.open)
-      channels
-        .get(p.id)
-        .send({
-          ...base,
-          you: p.id,
-          hand: hands[p.group] || [],
-          voted: p.id in votes,
-          skipped: skips.has(p.id),
-        });
+      channels.get(p.id).send({
+        ...base,
+        profiles:
+          base.admin === p.id && base.phase === "lobby"
+            ? [...roster.values()]
+            : [],
+        all: base.all.map(({ photo, ...rest }) => ({
+          ...rest,
+          ...(base.phase === "lobby" ? { photo } : {}),
+        })),
+        you: p.id,
+        hand: hands[p.group] || [],
+        voted: p.id in votes,
+        skipped: skips.has(p.id),
+      });
 }
 function send(type, value) {
   if (host) action(null, { type, value });
@@ -351,6 +366,8 @@ function resolvePlay(bad) {
 }
 function action(p, { type, value, epoch }) {
   let admin = !p || active()[0] === p;
+  if (type === "profile" && admin && state.phase === "lobby")
+    return editRoster(value);
   if (type === "start" && admin && ["lobby", "next"].includes(state.phase))
     start();
   else if (type === "reset" && admin) reset();
@@ -439,7 +456,15 @@ function configure() {
 function render(s) {
   if (s.lock && !view?.lock) beep(540);
   if (view?.lock && !s.lock) beep(s.event?.includes("rechazada") ? 180 : 820);
+  if (!host)
+    for (let person of s.all) {
+      if ("photo" in person)
+        portraitCache.set(person.id, validPhoto(person.photo));
+      person.photo = portraitCache.get(person.id) || "";
+    }
   view = s;
+  showSaved();
+  if (s.phase !== "lobby" && $("#profiles").open) $("#profiles").close();
   offset = s.now - now();
   let mine = s.all.find((p) => p.id === s.you),
     admin = host || s.admin === s.you,
@@ -450,7 +475,7 @@ function render(s) {
       .sort((a, b) => a.score - b.score)
       .map(
         (p) =>
-          `<span class="${p.id === s.you ? "mine " : ""}${!p.online || p.out ? "off" : ""}">${p.face} ${esc(p.name)} ${!p.online ? " · sin conexión" : p.out ? " · fuera" : s.phase === "lobby" ? "" : (s.mode === 3 ? (p.group ? " 🟠" : " 🔵") : "") + (s.phase === "play" ? " · " + p.count + " 🃏" + (s.mode === 2 ? " · " + p.score + " pts" : "") : " · " + p.score + " pts")}</span>`,
+          `<span class="${p.id === s.you ? "mine " : ""}${!p.online || p.out ? "off" : ""}">${portrait(p.photo) || p.face} ${esc(p.name)} ${!p.online ? " · sin conexión" : p.out ? " · fuera" : s.phase === "lobby" ? "" : (s.mode === 3 ? (p.group ? " 🟠" : " 🔵") : "") + (s.phase === "play" ? " · " + p.count + " 🃏" + (s.mode === 2 ? " · " + p.score + " pts" : "") : " · " + p.score + " pts")}</span>`,
       )
       .join("") +
     "</div>";
@@ -460,7 +485,7 @@ function render(s) {
   if (s.phase === "lobby") {
     let select = (id, items, value) =>
       `<select id="${id}" onchange="configure()" ${admin ? "" : "disabled"}>${items.map((v, i) => `<option value="${i}" ${i === value ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-    root.innerHTML = `<section class="${host ? "lobby" : ""}">${host ? `<div class="box"><h2>Escanea para jugar</h2><img class="qr" src="${qr}" alt="QR para entrar"><div class="code">${room}</div>Un móvil por jugador</div>` : ""}<div><span class="tag">${host ? "¡Suelta la letra!" : "Sala " + room}</span><h2>${n ? "Jugadores · " + n + "/20" : "Esperando jugadores…"}</h2>${scores}<div style="max-width:420px;margin:auto"><label>Temas${select("pack", ["Familia", "Amigos", "Infantil"], s.pack)}</label><label>Modo${select("mode", modes, s.mode)}</label><p>${rulesText[s.mode]}</p><br>${admin ? button(n < 2 ? "Faltan " + (2 - n) + " para empezar" : "Empezar partida →", "send('start')", "primary", n < 2) : "Espera a que empiece la partida."}</div></div></section>`;
+    root.innerHTML = `<section class="${host ? "lobby" : ""}">${host ? `<div class="box"><h2>Escanea para jugar</h2><img class="qr" src="${qr}" alt="QR para entrar"><div class="code">${room}</div>Un móvil por jugador</div>` : ""}<div><span class="tag">${host ? "¡Suelta la letra!" : "Sala " + room}</span><h2>${n ? "Jugadores · " + n + "/20" : "Esperando jugadores…"}</h2>${scores}${admin && !host ? button("＋ Jugadores con foto", "manage()", "small") : ""}<div style="max-width:420px;margin:auto"><label>Temas${select("pack", ["Familia", "Amigos", "Infantil"], s.pack)}</label><label>Modo${select("mode", modes, s.mode)}</label><p>${rulesText[s.mode]}</p><br>${admin ? button(n < 2 ? "Faltan " + (2 - n) + " para empezar" : "Empezar partida →", "send('start')", "primary", n < 2) : "Espera a que empiece la partida."}</div></div></section>`;
     return;
   }
   if (s.phase !== "play") {
@@ -498,6 +523,4 @@ function render(s) {
   }
   root.innerHTML = `<div class="board"><span class="tag">${modes[s.mode]} · Ronda ${s.round}</span><h1>${s.topic}</h1><p class="flash">${hint}</p><p>${s.hits} de 3 respuestas</p></div>${mine?.out ? "Estás fuera de esta ronda" : host ? "" : k ? "" : "Toca una letra y responde en voz alta"}<div class="row">${control}</div>${!k && mine && !mine.out ? button("Saltar tema · " + s.skips, "send('skip')", "small", s.skipped) : ""}${scores}<div class="row">${admin ? button("Cerrar partida", "if(confirm('¿Volver a la sala y borrar los puntos?'))send('reset')", "small") : ""}${button(muted ? "Activar sonido" : "Silenciar", "muted=!muted;render(view)", "small")}</div>`;
 }
-let param = new URLSearchParams(location.search).get("s");
-if (/^[A-Z0-9]{6}$/.test(param || "")) joinForm(param);
-else home();
+setupExtras();
