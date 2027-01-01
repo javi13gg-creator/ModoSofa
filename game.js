@@ -79,11 +79,9 @@ function choose(i) {
   document.querySelectorAll(".avatar")[i].classList.add("picked");
 }
 const players = [],
-  channels = new Map(),
-  used = new Set();
+  channels = new Map();
 let state = { phase: "lobby", mode: 0, pack: 0, round: 0 },
   hands = {},
-  votes = {},
   skips = new Set(),
   deadline = 0,
   lock,
@@ -153,8 +151,8 @@ function transport(secret, code, side) {
               ? 1600
               : ready
                 ? side === "host"
-                  ? 2300
-                  : 3700
+                  ? (lock && !lock.paused ? 450 : 1200)
+                  : (view?.phase === "play" ? 1400 : 3700)
                 : side === "host"
                   ? 510
                   : 820,
@@ -297,7 +295,7 @@ async function createRoom() {
   try {
     const result = await peer.call("create");
     qr = await QRCode.toDataURL(
-      new URL("./?s=" + room + "&v=3", location.href).href,
+      new URL("./?s=" + room + "&v=4", location.href).href,
       { width: 410, margin: 3 },
     );
     sync();
@@ -405,7 +403,6 @@ function sync() {
     deadline,
     lock,
     skips: skips.size,
-    voteCount: Object.keys(votes).length,
   };
   broadcastTV(base);
   render({
@@ -415,7 +412,6 @@ function sync() {
       ? {
           you: castPlayer.id,
           hand: hands[castPlayer.group] || [],
-          voted: castPlayer.id in votes,
           skipped: skips.has(castPlayer.id),
         }
       : {}),
@@ -434,13 +430,15 @@ function sync() {
         })),
         you: p.id,
         hand: hands[p.group] || [],
-        voted: p.id in votes,
         skipped: skips.has(p.id),
       });
 }
 function send(type, value) {
   if (host) action(castPlayer, { type, value, epoch: view.epoch });
-  else if (link?.open) link.send({ type, value, epoch: view.epoch });
+  else if (link?.open) {
+    if (type === "challenge") say("Enviando impugnación…");
+    link.send({ type, value, epoch: view.epoch });
+  }
 }
 function letter() {
   return pick(
@@ -448,14 +446,7 @@ function letter() {
   );
 }
 function theme() {
-  let bank = [family, friends, kids][state.pack],
-    pool = bank.filter((x) => !used.has(x));
-  if (!pool.length) {
-    bank.forEach((x) => used.delete(x));
-    pool = bank;
-  }
-  state.topic = pick(pool);
-  used.add(state.topic);
+  state.topic = nextTopic(state.pack);
   state.hits = 0;
   skips.clear();
   state.event = "";
@@ -486,7 +477,6 @@ function start() {
   state.result = "";
   state.turn = 0;
   lock = null;
-  votes = {};
   hands = {};
   active().forEach((p, i) => {
     p.group = state.mode === 3 ? i % 2 : p.id;
@@ -545,7 +535,6 @@ function resolvePlay(bad) {
   }
   state.event = bad ? "Respuesta rechazada · +1 letra" : "";
   lock = null;
-  votes = {};
   state.epoch = ++rev;
   if (!h.length || (deadline && now() >= deadline)) finish();
   else if (state.hits === 3) theme();
@@ -554,6 +543,14 @@ function action(p, { type, value, epoch }) {
   let admin = !p || (castPlayer || active()[0]) === p;
   if (type === "profile" && admin && state.phase === "lobby")
     return editRoster(value);
+  if (type === "resume" && admin && lock?.paused && epoch === state.epoch) {
+    if (state.mode === 1) deadline = now() + lock.remaining;
+    lock = null;
+    state.event = "";
+    state.epoch = ++rev;
+    sync();
+    return;
+  }
   if (type === "start" && admin && ["lobby", "next"].includes(state.phase))
     start();
   else if (type === "reset" && admin) reset();
@@ -587,27 +584,23 @@ function action(p, { type, value, epoch }) {
         group: p.group,
         index: value,
         l: hands[p.group][value],
-        until: now() + 3000,
-        voting: false,
+        until: now() + 6000,
+        paused: false,
       };
       state.epoch = ++rev;
     } else if (!lock && type === "skip") {
       skips.add(p.id);
       if (skips.size > active().length / 2) theme();
-    } else if (lock && now() < lock.until) {
+    } else if (lock && !lock.paused && now() <= lock.until + 900) {
       if (type === "pass" && lock.id === p.id) resolvePlay(true);
-      else if (
-        lock.group !== p.group &&
-        type === "vote" &&
-        typeof value === "boolean" &&
-        !(p.id in votes)
-      ) {
-        if (!lock.voting) {
-          if (value) return;
-          lock.voting = true;
-          lock.until = now() + 6000;
-        }
-        votes[p.id] = value;
+      else if (lock.group !== p.group && (type === "challenge" || (type === "vote" && value === false))) {
+        // The letter stays reserved in the hand until resolvePlay accepts it.
+        // Cancel without touching the hand, hit count, theme or scores.
+        lock.paused = true;
+        lock.remaining = Math.max(0, deadline - now());
+        lock.until = 0;
+        deadline = 0;
+        state.epoch = ++rev;
       } else return;
     } else return;
   } else return;
@@ -615,11 +608,8 @@ function action(p, { type, value, epoch }) {
 }
 setInterval(() => {
   if (host && state.phase === "play") {
-    if (lock && now() >= lock.until) {
-      let rivals = active().filter((p) => p.group !== lock.group);
-      resolvePlay(
-        rivals.filter((p) => votes[p.id] === false).length > rivals.length / 2,
-      );
+    if (lock && !lock.paused && now() >= lock.until + 900) {
+      resolvePlay(false);
       sync();
     } else if (!lock && deadline && now() >= deadline) {
       finish();
@@ -641,17 +631,22 @@ function configure() {
 }
 function render(s) {
   if (s.lock && !view?.lock) beep(540);
-  if (view?.lock && !s.lock) beep(s.event?.includes("rechazada") ? 180 : 820);
+  if (s.lock?.paused && !view?.lock?.paused) {
+    clearTimeout(toast);
+    $("#notice").textContent = "";
+    beep(180);
+  }
+  if (view?.lock && !view.lock.paused && !s.lock) beep(s.event?.includes("rechazada") ? 180 : 820);
   if (!host)
     for (let person of s.all) {
       if ("photo" in person)
         portraitCache.set(person.id, validPhoto(person.photo));
       person.photo = portraitCache.get(person.id) || "";
     }
+  if (view !== s) offset = s.now - now();
   view = s;
   showSaved();
   if (s.phase !== "lobby" && $("#profiles").open) $("#profiles").close();
-  offset = s.now - now();
   let displayOnly = host && !castPlayer,
     mine = s.all.find((p) => p.id === s.you),
     admin = displayOnly || s.admin === s.you,
@@ -683,17 +678,18 @@ function render(s) {
     control = "",
     hint = "",
     clock = '<b id="clock"></b>';
-  if (k) {
-    hint = `${esc(k.name)} · ${k.l} · ${k.voting ? "Votación · " + s.voteCount + " votos" : "¡Responde!"} ${clock}`;
+  if (k?.paused) {
+    hint = `⏸ Pausa · Respuesta impugnada<br>${esc(k.name)} recupera la ${esc(k.l)}`;
+    control = admin ? button("Reanudar partida", "send('resume')", "primary")
+      : "La partida se reanuda desde la tablet o el mando de gestión.";
+    if (mine && !mine.out) control += '<div class="row" style="width:100%">' +
+      s.hand.map(l => button(l, "", "letter", true)).join("") + '</div>';
+  } else if (k) {
+    hint = `${esc(k.name)} · ${k.l} · ¡Responde! ${clock}`;
     if (mine && !mine.out) {
       if (k.id === mine.id) control = button("Paso · +1 letra", "send('pass')");
       else if (k.group === mine.group) control = "Responde tu equipo";
-      else if (s.voted) control = "Voto registrado";
-      else
-        control = k.voting
-          ? button("Vale", "send('vote',true)", "primary") +
-            button("No vale", "send('vote',false)")
-          : button("Impugnar", "send('vote',false)");
+      else control = button("Impugnar", "send('challenge')", "primary");
     }
   } else {
     hint = (s.deadline ? clock + " · " : "") + (s.event || "¡Piensa rápido!");
