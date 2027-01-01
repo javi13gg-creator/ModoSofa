@@ -41,8 +41,8 @@ function draw() {
   el(
     "h1",
     s.phase === "lobby"
-      ? "¡Suelta la letra!"
-      : s.phase === "play"
+      ? (s.quiz?"Al día":"¡Suelta la letra!")
+      : s.phase === "play" || s.quiz
         ? s.topic
         : s.result,
     "",
@@ -51,6 +51,14 @@ function draw() {
   el("p", s.info, "flash", board);
   if (ends) el("b", "", "timer", board);
   if (s.phase === "play") el("p", s.hits + " de 3 respuestas", "", board);
+  if(s.quiz&&s.card){
+    const grid=el("div","","qgrid",content)
+    s.card.options.forEach((value,i)=>{
+      const tile=el("div","","qoption opt"+i+(s.card.correct===i?" right":""),grid)
+      el("b","ABCD"[i],"",tile);el("span",value,"",tile)
+    })
+    if(s.phase==="question")return
+  }
   const scores = el("div", "", "players", content);
   s.players.forEach((p) => {
     const badge = el("span", "", p.off ? "off" : "", scores);
