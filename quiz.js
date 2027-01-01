@@ -23,22 +23,25 @@ function dealQuiz() {
   const pool = shuffled(newsBank).sort(
     (a, b) => history.indexOf(a[2]) - history.indexOf(b[2]),
   );
-  // Reserve one random slot per block before filling national stories.
-  const story = x => x[0] === "bu8" ? "sp" : x[0];
-  const used = new Set();
-  deck = Array(state.total).fill(null);
-  for (let i = 0; i < state.total; i += 5) {
-    const local = pool.find(x => x[1] === "Burgos" && !used.has(story(x)));
-    const slot = i + (i && deck[i-1] ? 1 + Math.floor(Math.random() * 4) : Math.floor(Math.random() * 5));
-    deck[slot] = local;
-    used.add(story(local));
-  }
-  for (let i = 0; i < deck.length; i++) {
-    if (deck[i]) continue;
-    const eligible = pool.filter(x => x[1] !== "Burgos" && !used.has(story(x)));
-    const recent = deck.slice(Math.max(0, i - 3), i);
-    deck[i] = eligible.find(x => !recent.some(d => d[1] === x[1])) || eligible[0];
-    used.add(story(deck[i]));
+  // Two local questions per five, never adjacent across blocks.
+  const local = pool.filter(x => x[1] === "Burgos");
+  const general = pool.filter(x => x[1] !== "Burgos");
+  const recent = [];
+  deck = [];
+  while (deck.length < state.total) {
+    const pairs = [[0,2],[0,3],[0,4],[1,3],[1,4],[2,4]];
+    const slots = shuffled(pairs).find(([first]) => first || deck[deck.length - 1]?.[1] !== "Burgos");
+    for (let i = 0; i < 5; i++) {
+      if (slots.includes(i)) {
+        deck.push(local.shift());
+        continue;
+      }
+      const index = general.findIndex(x => !recent.includes(x[1]));
+      const [question] = general.splice(Math.max(0, index), 1);
+      recent.push(question[1]);
+      if (recent.length > 4) recent.shift();
+      deck.push(question);
+    }
   }
 }
 function nextQuiz() {
@@ -143,7 +146,7 @@ function switchGame(kind) {
 function quizSettings(s, admin) {
   const selector = (id, items, current, unit) =>
     `<select id="${id}" ${admin ? "" : "disabled"} onchange="send('quizconfig',[+document.getElementById('qty').value,+document.getElementById('duration').value])">${items.map((n) => `<option value="${n}" ${n === current ? "selected" : ""}>${n} ${unit}</option>`).join("")}</select>`;
-  return `<div class="qsettings">${selector("qty", quizLengths, s.total, "preguntas")}${selector("duration", quizTimes, s.seconds, "segundos")}</div><p>Elige una de cuatro opciones. Cada acierto suma de 500 a 1.000 puntos según tu rapidez.</p><small>Enero de 2027 · ${newsBank.length} preguntas · 1 de cada 5 sobre Burgos</small>`;
+  return `<div class="qsettings">${selector("qty", quizLengths, s.total, "preguntas")}${selector("duration", quizTimes, s.seconds, "segundos")}</div><p>Elige una de cuatro opciones. Cada acierto suma de 500 a 1.000 puntos según tu rapidez.</p><small>Nivel fácil · ${newsBank.length} preguntas · 2 de cada 5 sobre Burgos</small>`;
 }
 function quizRanking(s) {
   const order = [...s.all].sort((a, b) => b.score - a.score);
