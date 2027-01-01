@@ -226,14 +226,26 @@ function sync() {
   let base = {
     ...state,
     all,
-    admin: active()[0]?.id,
+    admin: castPlayer?.id ?? active()[0]?.id,
     now: now(),
     deadline,
     lock,
     skips: skips.size,
     voteCount: Object.keys(votes).length,
   };
-  render({ ...base, profiles: [...roster.values()] });
+  broadcastTV(base);
+  render({
+    ...base,
+    profiles: [...roster.values()],
+    ...(castPlayer
+      ? {
+          you: castPlayer.id,
+          hand: hands[castPlayer.group] || [],
+          voted: castPlayer.id in votes,
+          skipped: skips.has(castPlayer.id),
+        }
+      : {}),
+  });
   for (let p of players)
     if (channels.get(p.id)?.open)
       channels.get(p.id).send({
@@ -253,7 +265,7 @@ function sync() {
       });
 }
 function send(type, value) {
-  if (host) action(null, { type, value });
+  if (host) action(castPlayer, { type, value, epoch: view.epoch });
   else if (link?.open) link.send({ type, value, epoch: view.epoch });
 }
 function letter() {
@@ -365,7 +377,7 @@ function resolvePlay(bad) {
   else if (state.hits === 3) theme();
 }
 function action(p, { type, value, epoch }) {
-  let admin = !p || active()[0] === p;
+  let admin = !p || (castPlayer || active()[0]) === p;
   if (type === "profile" && admin && state.phase === "lobby")
     return editRoster(value);
   if (type === "start" && admin && ["lobby", "next"].includes(state.phase))
@@ -466,8 +478,9 @@ function render(s) {
   showSaved();
   if (s.phase !== "lobby" && $("#profiles").open) $("#profiles").close();
   offset = s.now - now();
-  let mine = s.all.find((p) => p.id === s.you),
-    admin = host || s.admin === s.you,
+  let displayOnly = host && !castPlayer,
+    mine = s.all.find((p) => p.id === s.you),
+    admin = displayOnly || s.admin === s.you,
     n = s.all.filter((p) => p.online && !p.out).length;
   let scores =
     '<div class="players">' +
@@ -485,7 +498,7 @@ function render(s) {
   if (s.phase === "lobby") {
     let select = (id, items, value) =>
       `<select id="${id}" onchange="configure()" ${admin ? "" : "disabled"}>${items.map((v, i) => `<option value="${i}" ${i === value ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-    root.innerHTML = `<section class="${host ? "lobby" : ""}">${host ? `<div class="box"><h2>Escanea para jugar</h2><img class="qr" src="${qr}" alt="QR para entrar"><div class="code">${room}</div>Un móvil por jugador</div>` : ""}<div><span class="tag">${host ? "¡Suelta la letra!" : "Sala " + room}</span><h2>${n ? "Jugadores · " + n + "/20" : "Esperando jugadores…"}</h2>${scores}${admin && !host ? button("＋ Jugadores con foto", "manage()", "small") : ""}<div style="max-width:420px;margin:auto"><label>Temas${select("pack", ["Familia", "Amigos", "Infantil"], s.pack)}</label><label>Modo${select("mode", modes, s.mode)}</label><p>${rulesText[s.mode]}</p><br>${admin ? button(n < 2 ? "Faltan " + (2 - n) + " para empezar" : "Empezar partida →", "send('start')", "primary", n < 2) : "Espera a que empiece la partida."}</div></div></section>`;
+    root.innerHTML = `<section class="${displayOnly ? "lobby" : ""}">${displayOnly ? `<div class="box"><h2>Escanea para jugar</h2><img class="qr" src="${qr}" alt="QR para entrar"><div class="code">${room}</div>Un móvil por jugador</div>` : ""}<div><span class="tag">${displayOnly ? "¡Suelta la letra!" : "Sala " + room}</span><h2>${n ? "Jugadores · " + n + "/20" : "Esperando jugadores…"}</h2>${scores}${admin && !displayOnly ? button("＋ Jugadores con foto", "manage()", "small") : ""}<div style="max-width:420px;margin:auto"><label>Temas${select("pack", ["Familia", "Amigos", "Infantil"], s.pack)}</label><label>Modo${select("mode", modes, s.mode)}</label><p>${rulesText[s.mode]}</p><br>${admin ? button(n < 2 ? "Faltan " + (2 - n) + " para empezar" : "Empezar partida →", "send('start')", "primary", n < 2) : "Espera a que empiece la partida."}</div></div></section>`;
     return;
   }
   if (s.phase !== "play") {
@@ -521,6 +534,6 @@ function render(s) {
         )
         .join("");
   }
-  root.innerHTML = `<div class="board"><span class="tag">${modes[s.mode]} · Ronda ${s.round}</span><h1>${s.topic}</h1><p class="flash">${hint}</p><p>${s.hits} de 3 respuestas</p></div>${mine?.out ? "Estás fuera de esta ronda" : host ? "" : k ? "" : "Toca una letra y responde en voz alta"}<div class="row">${control}</div>${!k && mine && !mine.out ? button("Saltar tema · " + s.skips, "send('skip')", "small", s.skipped) : ""}${scores}<div class="row">${admin ? button("Cerrar partida", "if(confirm('¿Volver a la sala y borrar los puntos?'))send('reset')", "small") : ""}${button(muted ? "Activar sonido" : "Silenciar", "muted=!muted;render(view)", "small")}</div>`;
+  root.innerHTML = `<div class="board"><span class="tag">${modes[s.mode]} · Ronda ${s.round}</span><h1>${s.topic}</h1><p class="flash">${hint}</p><p>${s.hits} de 3 respuestas</p></div>${mine?.out ? "Estás fuera de esta ronda" : displayOnly ? "" : k ? "" : "Toca una letra y responde en voz alta"}<div class="row">${control}</div>${!k && mine && !mine.out ? button("Saltar tema · " + s.skips, "send('skip')", "small", s.skipped) : ""}${scores}<div class="row">${admin ? button("Cerrar partida", "if(confirm('¿Volver a la sala y borrar los puntos?'))send('reset')", "small") : ""}${button(muted ? "Activar sonido" : "Silenciar", "muted=!muted;render(view)", "small")}</div>`;
 }
 setupExtras();

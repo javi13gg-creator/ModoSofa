@@ -16,4 +16,10 @@ Web estática para GitHub Pages, rama main, directorio raíz. Para desarrollo lo
 
 Para proyectar la pestaña usa Chrome de escritorio. En Android, si Google Home ofrece compartir una sola aplicación, prueba con Chrome para la tele y otro navegador para el mando. Comprueba que la imagen se actualiza al cambiar de aplicación. En pantallas con Presentation API se puede iniciar una sala nueva desde el diálogo de envío.
 
-Para Google Cast nativo se necesita registrar en Google Cast SDK Developer Console un Custom Web Receiver con URL https://javi13gg-creator.github.io/ModoSofa/receiver.html y configurar castId en extras.js con el App ID. Antes de publicar el receptor registra el dispositivo de pruebas y verifica compatibilidad WebRTC. El lanzamiento nativo abre una sala nueva. El receptor está sin registrar y sin probar en hardware.
+## Google Cast directo
+
+Abre [Jugar con Chromecast](./?cast) desde Chrome en el móvil. El alta en Google Cast no está incluida. En la consola de Google Cast registra un Custom Web Receiver con URL https://javi13gg-creator.github.io/ModoSofa/receiver.html y registra tu Chromecast para probar la aplicación sin publicar. Introduce el App ID en [Configuración](./?configcast). Se guarda en ese navegador. No introduzcas credenciales.
+
+Selecciona Enviar a TV, elige el dispositivo y crea la sala con tu nombre. Mantén el mando abierto en primer plano. La partida reside en el móvil. Recargarlo cierra la sala. El receptor solo procesa mensajes de tablero y fotos de los participantes. Las manos privadas no se envían a la televisión. Los demás móviles se conectan por PeerJS al organizador mediante el QR.
+
+Probado con emisor, receptor y conexiones entre jugadores simulados. Falta validar en Chromecast físico tras registrar la aplicación.
