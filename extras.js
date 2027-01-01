@@ -1,5 +1,5 @@
 const params = new URLSearchParams(location.search),
-  tv = params.has("tv");
+  tv = params.has("tv") || params.has("quiz");
 const roster = new Map(),
   portraitCache = new Map();
 let selectedPhoto = "",
@@ -283,6 +283,15 @@ function broadcastTV(s) {
                     : " · " + p.score + " pts")),
       })),
   };
+  if(s.quiz){
+    board.quiz=true;board.mode="Al día";board.pack="Actualidad";board.players.reverse()
+    if(!lobby){
+      board.card=s.card;board.total=s.total
+      board.topic=s.card?.question||"Clasificación final"
+      board.info=s.phase==="question"?s.card.received+" de "+s.all.length+" respuestas":s.phase==="solution"?"Correcta · "+"ABCD"[s.card.correct]+" · "+s.card.options[s.card.correct]:"Más puntos gana"
+      board.ms=s.phase==="question"?Math.max(0,s.deadline-now()):0
+    }
+  }
   castSession
     .sendMessage(castNamespace, board)
     .catch(() =>
@@ -323,7 +332,7 @@ function setupExtras() {
     document.head.append(script);
   }
   if (params.has("cast")) {
-    root.innerHTML=`<section class="box"><span class="tag">ModoSofá</span><h2>Jugar con Chromecast</h2><p>Elige tu tele. Después escribe tu nombre para crear una sala y jugar con este móvil.</p><div class="row"><button class="primary" onclick="sendTV()">Enviar a TV</button><button onclick="castHelp()">Configurar</button></div><small>La tele mostrará el QR y el tablero. Tus letras se quedan aquí.</small></section>`;
+    root.innerHTML=`<section class="box"><span class="tag">ModoSofá</span><h2>Jugar con Chromecast</h2><p>Elige tu tele. Después escribe tu nombre para crear una sala y jugar con este móvil.</p><div class="row"><button class="primary" onclick="sendTV()">Enviar a TV</button><button onclick="castHelp()">Configurar</button></div><small>La tele mostrará el QR y el tablero. Tu mando se queda aquí.</small></section>`;
     if (!castId) castHelp();
   } else if (params.has("configcast")) {
     joinForm();
