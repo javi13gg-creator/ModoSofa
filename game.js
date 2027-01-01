@@ -67,10 +67,10 @@ function tile(x, y, a, c, l) {
 function home() {
  root.innerHTML=`<span class="tag">2 – 20 jugadores · Un móvil por persona</span><h1>¿A qué jugamos?</h1>
  <section class="gameMenu"><button onclick="createRoom()"><div class="artmark" aria-hidden="true"><b>A</b><b>M</b><b>Z</b></div><strong>¡Suelta la letra!</strong>Piensa rápido y vacía tu mano →</button>
- <button onclick="state.quiz=true;createRoom()"><div class="artmark" aria-hidden="true"><b>¿</b><b>✓</b><b>?</b></div><strong>Al día</strong>Concurso de actualidad · Enero 2027 →</button></section>
+ <button onclick="state.quiz=true;createRoom()"><div class="artmark" aria-hidden="true"><b>¿</b><b>✓</b><b>?</b></div><strong>Al día</strong>Burgos y cultura general · Fácil →</button></section>
  ${button('Unirme con código','joinForm()','primary')}`
 }
-const padVersion = 7;
+const padVersion = 9;
 function joinForm(code = "") {
   if (!code && params.has("mando")) {
     try {
@@ -714,7 +714,7 @@ function render(s) {
   if (s.phase === "lobby") {
     let select = (id, items, value) =>
       `<select id="${id}" onchange="configure()" ${admin ? "" : "disabled"}>${items.map((v, i) => `<option value="${i}" ${i === value ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-    root.innerHTML = `<section class="${displayOnly ? "lobby" : ""}">${displayOnly ? `<div class="box"><h2>Escanea para jugar</h2><img class="qr" src="${qr}" alt="QR para entrar"><div class="code">${room}</div>Un móvil por jugador</div>` : ""}<div><span class="tag">${displayOnly ? (s.quiz?"Al día · Actualidad":"¡Suelta la letra!") : "Sala " + room}</span><h2>${n ? "Jugadores · " + n + "/20" : "Esperando jugadores…"}</h2>${scores}${admin && !displayOnly ? button("＋ Jugadores con foto", "manage()", "small") : ""}<div style="max-width:420px;margin:auto"><label>Juego<select id="gameType" ${admin?'':'disabled'} onchange="send('game',this.value==='quiz')"><option value="letters" ${s.quiz?'':'selected'}>¡Suelta la letra!</option><option value="quiz" ${s.quiz?'selected':''}>Al día · Actualidad</option></select></label>${s.quiz?quizSettings(s,admin):`<label>Temas${select("pack", ["Familia", "Amigos", "Infantil"], s.pack)}</label><label>Modo${select("mode", modes, s.mode)}</label><p>${rulesText[s.mode]}</p>`}<br>${admin ? button(n < 2 ? "Faltan " + (2 - n) + " para empezar" : "Empezar partida →", "send('start')", "primary", n < 2) : "Espera a que empiece la partida."}</div></div></section>`;
+    root.innerHTML = `<section class="${displayOnly ? "lobby" : ""}">${displayOnly ? `<div class="box"><h2>Escanea para jugar</h2><img class="qr" src="${qr}" alt="QR para entrar"><div class="code">${room}</div>Un móvil por jugador</div>` : ""}<div><span class="tag">${displayOnly ? (s.quiz?"Al día · En familia":"¡Suelta la letra!") : "Sala " + room}</span><h2>${n ? "Jugadores · " + n + "/20" : "Esperando jugadores…"}</h2>${scores}${admin && !displayOnly ? button("＋ Jugadores con foto", "manage()", "small") : ""}<div style="max-width:420px;margin:auto"><label>Juego<select id="gameType" ${admin?'':'disabled'} onchange="send('game',this.value==='quiz')"><option value="letters" ${s.quiz?'':'selected'}>¡Suelta la letra!</option><option value="quiz" ${s.quiz?'selected':''}>Al día · En familia</option></select></label>${s.quiz?quizSettings(s,admin):`<label>Temas${select("pack", ["Familia", "Amigos", "Infantil"], s.pack)}</label><label>Modo${select("mode", modes, s.mode)}</label><p>${rulesText[s.mode]}</p>`}<br>${admin ? button(n < 2 ? "Faltan " + (2 - n) + " para empezar" : "Empezar partida →", "send('start')", "primary", n < 2) : "Espera a que empiece la partida."}</div></div></section>`;
     return;
   }
   if (s.phase !== "play") {
